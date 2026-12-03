@@ -6,7 +6,7 @@ QW P0 Smoke Test — LM來財娛樂城
 - 框架：Nuxt (Vue)；登入頁為 /auth（非 /login）
 - 多語系：LaiBetLanguage cookie；selector 全部 CSS-based，不綁文案
 - Avatar dropdown：hover 觸發（非 click）
-- 使用 `page` fixture（每個 test 獨立 context），autouse `auto_logout_after_test` 處理收尾
+- 使用 `page` fixture（每個 test 獨立 context），結束只關 context（無自動登出）
 """
 
 import pytest

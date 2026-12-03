@@ -75,10 +75,46 @@ def classify_balance_response(status_code, body) -> str:
     return "inconclusive"
 
 
+class RedactedState:
+    """storage_state 的不透明 holder（D-027 ②）：repr/str 一律遮蔽，避免 --showlocals / assert 內省印出 token。
+
+    只在三個葉節點解開（呼叫引數位置，不綁區域變數）：storage_state()（new_context）、
+    cookies()（add_cookies）、token()（組 getBalance headers）。其餘一律用 has_token()（只回 bool）。
+    __slots__ 無 __dict__，vars() 也看不到內容。對畸形資料（cookies 為 None 等）一律防禦，不拋例外。
+    """
+    __slots__ = ("_d",)
+
+    def __init__(self, data: dict):
+        self._d = data
+
+    def __repr__(self) -> str:
+        return "<redacted login state>"
+
+    __str__ = __repr__
+
+    def _cookies(self) -> list:
+        cs = self._d.get("cookies") if isinstance(self._d, dict) else None
+        return [c for c in cs if isinstance(c, dict)] if isinstance(cs, list) else []
+
+    def has_token(self, name: str) -> bool:
+        return any(c.get("name") == name and bool(c.get("value")) for c in self._cookies())
+
+    def token(self, name: str):
+        """第一個非空同名 cookie 的值（與 has_token 一致）；沒有回 None。"""
+        return next((c.get("value") for c in self._cookies() if c.get("name") == name and c.get("value")), None)
+
+    def cookies(self) -> list:
+        return self._cookies()
+
+    def storage_state(self) -> dict:
+        return self._d
+
+
 @dataclass
 class SiteState:
-    # storage_state；僅記憶體，永不序列化；repr=False 避免 assert 失敗/showlocals 洩漏 token
-    state: dict | None = field(default=None, repr=False)
+    # storage_state 的 RedactedState holder；僅記憶體，永不序列化；repr=False 避免 assert 失敗/showlocals 洩漏 token。
+    # 對外屬性 `state`（property）：任何賦值（含直接賦 dict）一律被包成 RedactedState。
+    _state: "RedactedState | None" = field(default=None, repr=False, init=False)
     gen: int = 0                # 世代：每個潛在登入的 page setup +1
     validated_gen: int = 0      # 最後一次驗證有效時的 gen
     counts: dict = field(default_factory=lambda: {k: 0 for k in COUNT_KEYS})
@@ -87,12 +123,22 @@ class SiteState:
     circuit_open: bool = False
     circuit_reason: str | None = None
 
+    @property
+    def state(self):
+        return self._state
+
+    @state.setter
+    def state(self, value) -> None:
+        if value is not None and not isinstance(value, RedactedState):
+            value = RedactedState(value)
+        self._state = value
+
     def set_state(self, state) -> None:
-        """設定共用 state（正式路徑只能用此方法，不要直接賦值 .state）。
+        """設定共用 state（正式擷取路徑用此方法；直接賦值 .state 也會被 setter 包成 holder，但不更新 validated_gen）。
 
         state 非 None 時視為剛擷取、已驗證（validated_gen = gen）；None 不動 validated_gen。
         既有 state 經 getBalance 判定 valid 後，呼叫端必須 mark_validated()。
-        呼叫端勿對 state dict 做 assert、勿長留在區域變數（--showlocals 會印出 token）。
+        呼叫端應直接傳 RedactedState（或剛取得的 dict），勿長留在區域變數。
         """
         self.state = state
         if state is not None:

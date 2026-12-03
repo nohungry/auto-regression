@@ -50,7 +50,7 @@ pages/
 **HomePage 選配方法**（站點副作用重時使用）：
 - `verify_username_in_drawer(username)` — LT 站專用：開 drawer 驗 username 文字後以 reload 關閉 drawer。`verify_login_success` 在 LT 等同於 `verify_logged_in` + `verify_username_in_drawer` 的 wrapper。
 
-這些方法被 `conftest.py` 的 `logged_in_page`、`class_logged_in_page`、`auto_logout_after_test` 等 fixture 直接呼叫，變更簽名會破壞所有站點的測試基礎設施。`conftest` fixture 使用 `verify_logged_in()`（輕量）確保可跨站共用而不被站點副作用汙染。
+這些方法被 `conftest.py` 的 `logged_in_page`、`class_logged_in_page` 等 fixture 直接呼叫，變更簽名會破壞所有站點的測試基礎設施。`conftest` fixture 使用 `verify_logged_in()`（輕量）確保可跨站共用而不被站點副作用汙染。
 
 # Design goals
 1. 讓 test 保持 scenario 導向、可讀性高。

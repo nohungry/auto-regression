@@ -47,7 +47,7 @@ utils/wait_helpers.py                — 可判定等待（wait_for_text_matches
 utils/api_helpers.py                 — API 測試共用邏輯（env 推導 / headers / 登入拿 token；各站 conftest fixture 保持 per-site）
 utils/home_reset.py                  — go_home 共用邏輯（回首頁 + 清彈窗兩型：dialog-dismisser / HomePage.dismiss_any_popups）
 utils/dashboard_helpers.py           — 後台 login fixture 共用 generator（建 context + factory 登入 + 可選 screenshotter/2FA；各站 fixture 保持 per-site；含 _throttle_2fa_login() 2FA 登入間隔節流 >=35s，D-026）+ sidebar_menu_tree()/sidebar_menu_tree_texts()：側欄選單樹 dump（入口檢測用；信用版 route id/href 結構性識別、LU 型現金版子入口以顯示文字識別）
-utils/login_reuse.py                 — 前台登入狀態重用（D-027）純 Python 邏輯：白名單（目前為空）、LOGIN_REUSE 模式解析、getBalance 有效性分類、重登計數/上限/熔斷、sidecar 輸出（不含 state/token）；尚未接線到 conftest，白名單為空時行為不變（見 D-027 / docs/decisions.md）
+utils/login_reuse.py                 — 前台登入狀態重用（D-027）純 Python 邏輯：白名單（目前為空）、LOGIN_REUSE 模式解析、getBalance 有效性分類、重登計數/上限/熔斷、state 以遮蔽 holder 保存、sidecar 輸出（不含 state/token）；已接線到 conftest（`login_state_store` / `class_logged_in_page` / `logged_in_page` / `page` 世代標記 / sidecar / `LOGIN_REUSE`），白名單為空時所有站走舊路徑、行為不變（見 D-027 / docs/decisions.md）
 .github/workflows/                   — GitHub Actions（p0 / full-regression / docs-sync-check）
 .github/scripts/                     — CI 共用 script（check-docs-sync.sh + check-factory-import.sh factory import 守門 + aggregate_test_results.py 跨站聚合成績單 + audit_highlights.py 離線截圖圈選稽核 + preflight-browser.sh 瀏覽器管道逐層診斷）
 .claude/                             — Claude Code 配置（hooks / skills / agents，團隊共用）
