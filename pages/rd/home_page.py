@@ -5,7 +5,7 @@
 ⚠️ RD 與 rc/re 的差異：
 - RD navbar **不顯示 username/avatar**（藏在「個人資訊」menu 內，要點開才出現）
 - 因此 verify_login_success 不能用 `text={username}`，改用「登錄」按鈕消失當信號
-- is_logged_in / verify_logged_in 同樣用「登錄按鈕消失」判定
+- verify_logged_in 用「登錄按鈕消失」判定；is_logged_in 為弱判定（登錄鈕不可見 + Dlu cookie，D-027）
 """
 
 import time
@@ -19,6 +19,9 @@ _DROPDOWN_OPEN_ROUND_MS = (2000, 3000, 5000)  # 每輪（點擊+等待）上限�
 
 
 class HomePage:
+
+    # 登入 token 所在 cookie 名稱（D-027 登入狀態重用：server 端有效性檢查以此 cookie 值呼叫 API）
+    TOKEN_COOKIE = "Dlu"
 
     def __init__(self, page: Page):
         self.page = page
@@ -38,11 +41,23 @@ class HomePage:
         self.avatar = self.personal_info_menu
 
     def is_logged_in(self) -> bool:
-        """判斷目前是否已登入（navbar 「登錄」按鈕消失即代表）"""
+        """判斷目前是否已登入（弱判定：登錄鈕不可見 且 Dlu cookie 存在）。
+        RD navbar 無穩定的正向元素，故不採 Tailwind badge class。
+        流程：先等 navbar hydrate（「登錄」鈕或「個人資訊」menu 其一可見，5s；
+        personal_info_menu 不論登入與否都存在，只是 hydrate 訊號，不代表已登入），
+        之後對「登錄」鈕單點取樣 + Dlu cookie。逾時（無 navbar：遊戲分頁 / iframe / 載入卡住）→ 回 False。
+        弱判定限制：頁面未穩定時（例如被踢 state 在 401 清 UI 前）可能誤判 True，
+        cookie 條件只擋 cookie 已被清除的情形。頁面已穩定時使用；開頁後立即呼叫結果不穩定，
+        不是登入完成的等待，有效性判定不可依賴它。
+        """
         try:
-            return not self.login_btn.is_visible(timeout=3000)
-        except Exception:
+            self.login_btn.or_(self.personal_info_menu).filter(visible=True).first.wait_for(state="visible", timeout=5000)
+        except PlaywrightTimeoutError:
             return False
+        if self.login_btn.first.is_visible():
+            return False
+        return any(c.get("name") == self.TOKEN_COOKIE and c.get("value")
+                   for c in self.page.context.cookies())
 
     def verify_logged_in(self):
         """輕量驗證：已登入（「登錄」按鈕消失即代表）。無副作用。
