@@ -31,6 +31,7 @@ pages/dashboard/factory.py           — 後台：site_id → DashboardLoginPage
 pages/<site_id>/                     — 各站前台 Page Objects（rc/lt/re/rd/qw/lg/lu/rf 共 8 站）
 pages/dashboard/<site_id>/           — 各站後台 Page Objects（8 站）
 tests/<site_id>/                     — 各站前台測試（rc/lt/re/rd/qw/lg/lu/rf；含 test_p0_smoke.py + feature/）
+tests/_guard/                        — 離線單測／守門（無瀏覽器、無網路）
 tests/api/<site_id>/                 — API 層測試（8 站，不啟動瀏覽器，requests 直打 API）
 tests/dashboard/<site_id>/           — 後台管理介面測試（8 站）
 utils/locale_helper.py               — set_locale()：注入 `i18n_locale` cookie（LT 用）；switch_language_via_globe()：globe icon UI 切語系（RC/RE i18n 測試共用）
@@ -46,6 +47,7 @@ utils/wait_helpers.py                — 可判定等待（wait_for_text_matches
 utils/api_helpers.py                 — API 測試共用邏輯（env 推導 / headers / 登入拿 token；各站 conftest fixture 保持 per-site）
 utils/home_reset.py                  — go_home 共用邏輯（回首頁 + 清彈窗兩型：dialog-dismisser / HomePage.dismiss_any_popups）
 utils/dashboard_helpers.py           — 後台 login fixture 共用 generator（建 context + factory 登入 + 可選 screenshotter/2FA；各站 fixture 保持 per-site；含 _throttle_2fa_login() 2FA 登入間隔節流 >=35s，D-026）+ sidebar_menu_tree()/sidebar_menu_tree_texts()：側欄選單樹 dump（入口檢測用；信用版 route id/href 結構性識別、LU 型現金版子入口以顯示文字識別）
+utils/login_reuse.py                 — 前台登入狀態重用（D-027）純 Python 邏輯：白名單（目前為空）、LOGIN_REUSE 模式解析、getBalance 有效性分類、重登計數/上限/熔斷、sidecar 輸出（不含 state/token）；尚未接線到 conftest，白名單為空時行為不變（見 D-027 / docs/decisions.md）
 .github/workflows/                   — GitHub Actions（p0 / full-regression / docs-sync-check）
 .github/scripts/                     — CI 共用 script（check-docs-sync.sh + check-factory-import.sh factory import 守門 + aggregate_test_results.py 跨站聚合成績單 + audit_highlights.py 離線截圖圈選稽核 + preflight-browser.sh 瀏覽器管道逐層診斷）
 .claude/                             — Claude Code 配置（hooks / skills / agents，團隊共用）
