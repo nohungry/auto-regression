@@ -22,6 +22,7 @@ Key `.env` variables:
 - `DEFAULT_SITE` — which site config to use (e.g. `rc`)
 - `CDP_URL` — Chrome remote debug URL (WSL/Linux only; e.g. `http://<WINDOWS_IP>:9223`)
 - `BROWSER_MODE` — 留空＝依環境自動偵測；設 `local` 改用本機 Playwright 內建 chromium（不碰 CDP，見下方備援路徑）
+- `LOGIN_REUSE` — 前台登入狀態重用開關（D-027）：留空或 `on`＝啟用、`off`＝緊急備援全走舊路徑；其他值 pytest 直接 `UsageError`。只對 `utils/login_reuse.py` 白名單內站點生效（目前白名單為空＝行為不變）。站點啟用重用時，`SITE_<ID>_API_URL` / `SITE_<ID>_API_DOMAIN` 為必填（getBalance 有效性檢查用），缺少會在第一次登入前直接 fail 並列出缺的 key 名
 - `SITE_<NAME>_URL/USERNAME/PASSWORD` — per-site credentials
 
 > **CDP 故障排除**：本機（WSL/CDP）跑測試若整批秒殺、錯誤為 `BrowserType.connect_over_cdp: Connection closed while reading from the driver`，**多半不是 Chrome 掛了**，而是 Chrome 上殘留 stuck service worker target（造訪過註冊 SW 的站就會留下）撞到 Playwright 的 assert。`conftest.py` 的 `_patch_playwright_crbrowser_sw_assert()` 會在每次啟動時自動 patch 本機 venv 的 driver 容忍它（**patch 不進 git，venv 重建 / Playwright 升版後會自動重套**）。若 Playwright 又改了 driver 版面導致 patch 失效，啟動時會印出提示，需更新該函式的 `_SW_PATCH_CANDIDATES` / `_SW_ASSERT_RE`。註：CI 走 `chromium.launch()` headless，不碰 CDP，不受影響。
@@ -60,6 +61,7 @@ GitHub Actions 自動跑測試：
 - `full-regression.yml`：每週一 08:00 台灣 / 手動 → 8 站全套（P0 + feature）
 
 > **KS（Super9娛樂城）已於 2026-07 永久退役**：站點下架，POM / 測試 / registry / marker / secrets 全數移除（本 repo 2026-08-05 清理）。歷史程式碼見 git 歷史（`git show 84bff6b:tests/ks/test_p0_smoke.py`）。
+- `guard-tests.yml`：PR（含 draft）/ push to main / 手動 → 離線守門 `pytest tests/_guard -o addopts="" -q -p no:cacheprovider`（無瀏覽器、無 secrets，只裝依賴；D-027 登入重用守門）。p0 / full-regression 只跑 `tests/<site>/`，不含 `tests/_guard`，不會重複執行
 - `docs-sync-check.yml`（PR 靜態檢查集，三個 job）：`docs-sync-check` 驗 code 變動是否有對應 .md 更新（hook 機制 + CI 雙保險）；`factory-import-check` 驗 `tests/` 是否全走 factory（D-023，掃全樹）；`uv-requirements-sync` 驗 `requirements.txt` 與 `uv.lock` export 同步（`uv export --frozen` diff，不同步則紅）
 
 **觀測性**：`p0.yml` 與 `full-regression.yml` 跑完後都有 `aggregate-summary` job — `.github/scripts/aggregate_test_results.py` 解析各站 JUnit XML 聚合成跨站成績單（含 **🔁 Flaky 欄／清單**＝重跑後才通過的 test，資料來自 `conftest.py` sessionfinish hook 產出的 `junit/<site>-flaky.json` sidecar；寫進 run 的 Step Summary），並可選推 Slack 通知（設了 `SLACK_WEBHOOK` secret 才推；排程一定推、PR/push 則失敗才推）。
@@ -114,7 +116,7 @@ Override：commit message 加 `[skip-factory-check]` 並附理由，或設 env v
 
 | 測試類型 | Fixture | Scope | 適用情境 |
 |---------|---------|-------|---------|
-| Smoke | `page` | function | 每次測試獨立 context，各自登入登出。驗證核心流程（登入/登出/首頁元素）。LT smoke 不使用 `logged_in_page`，各 test 內自行走完整登入流程（截圖步驟才完整）。 |
+| Smoke | `page` | function | 每次測試獨立 context，各自登入（結束只關 context，無自動登出）。驗證核心流程（登入/登出/首頁元素）。LT smoke 不使用 `logged_in_page`，各 test 內自行走完整登入流程（截圖步驟才完整）。 |
 | Functional | `class_logged_in_page` + `go_home` | class | 一個 class 只登入一次，測試間共用 session，`go_home` 每個測試前回首頁。適合功能驗證。 |
 
 各站點測試放在 `tests/<site_id>/` 下；smoke 測試統一命名 `test_p0_smoke.py`，功能型測試放 `tests/<site_id>/feature/<feature_name>/`。
@@ -148,6 +150,7 @@ pages/lg/                   — lg site Page Objects (LoginPage, HomePage) — �
 pages/lu/                   — lu site Page Objects (LoginPage, HomePage) — Dlgbet（Nuxt/Vue，雙層彈窗 + 左側 sidebar 登出）
 pages/rf/                   — rf site Page Objects (LoginPage, HomePage) — 金爺娛樂城（Nuxt/Vue 信用版，獨立 /Login 頁 + 登入三段 base-modal 確認彈窗）
 pages/dashboard/<site_id>/   — backend dashboard page objects (DashboardLoginPage, ManagementPage); per dashboard factory registry
+tests/_guard/              — 離線單測／守門（無瀏覽器、無網路；utils/login_reuse.py 單測 + root conftest 登入重用接線的離線守門：AST 守門（葉節點 callee/keyword、全 repo 禁用 RedactedState/.storage_state()/.token( 的窄範圍守門）+ pytester 假 browser 測試；harness 為 `_reuse_harness.py` / `_reuse_plugin.py`；CI 見 guard-tests.yml）
 tests/api/<site_id>/         — API-layer tests (requests only, no browser, no pages/* import); per-site conftest
 tests/dashboard/<site_id>/   — backend dashboard tests (rc/re/lt/rd 代理 top_up（代理→會員，皆信用版；lt/rd re-export RC POM，re subclass RC POM 僅覆寫 4 差異方法：Vue tab native click ×2 + `<a>` 名稱定位 ×2）；rd dialog 獨有操作者密碼欄位需傳 operator_password；**rc/re/lt/rd 另有總代→代理 top_up（站長層級 SITE_<ID>_DASHBOARD_USER，皆無 2FA；master_dashboard_page fixture）：代理 tab 每個下線代理為 .tab-item 卡（存入 btn-primary.me-2/提取 :not(.me-2)），總代額度 ∞ 故只驗代理側餘額（對稱可逆）；目標代理用 dashboard_agent_user；POM `set_agent_page_size(500)` 先把代理全載入 DOM（LT 166 代理分頁），`_agent_card` 用 tag-agnostic `.tab-item:has(:text-is(account))`，operator_password 傳 dashboard_pass（RD 有密碼欄、其他站自動略過）**；rf 信用版 站長+代理 login（皆無 2FA）+ 導航/logout + top_up（站長→會員）+ **總代→代理 top_up（站長即總代層級，複用 fresh_dashboard_page 不需新 fixture；RF 自有 POM 加 switch_to_agent_tab/deposit_to_agent 等，代理 tab 同會員 .tab-item 結構，dialog 餘額 label-xs[1]，總代 ∞ 只驗代理側）**；lu 站長帳號 login+TOTP 2FA + 導航/logout + **主錢包額度調整 top_up（站長專屬，會員管理→Main wallet 金額彈窗→增減，對稱可逆 + 額度歷史稽核驗證 #/report/balance-adjustment-report）**，及代理帳號 login（**2026-06-25 起代理也強制 2FA**，conftest 傳 dashboard_agent_totp）+ 導航/logout read-only smoke（代理點主錢包金額不開彈窗＝無充值權限）；lg/qw 代理 Vue admin smoke，re-export LU，空帳號故僅 smoke，其中 qw 代理需 2FA（conftest 傳 dashboard_agent_totp）；**lg/qw 皆有站長 login+TOTP 2FA + 主錢包 top_up（同 LU 模式，target=site_config.username）**。LU POM `_wallet_amount_locator` 用**內容定位**（含 Game wallet 按鈕的 td 內 div.bold）而非寫死欄位 index——各站 Main wallet 的 td index 不一致，內容定位跨站通用)；**信用版全家 rc/re/lt/rd/rf 另有 test_menu_entries.py 側欄入口檢測**（`menu_tree()` dump 頂層入口 route id + 各入口子入口 href，與 per-site spec 全等比對，站長+代理兩層級；spec 內嵌測試檔、文案僅註解；2026-07-30 probe 建立）；**現金版 lu/qw/lg 站長層級同款入口檢測 + lg 代理層級**（LU 型葉節點無 href → 子入口以顯示文字識別（sidebar_menu_tree_texts），頂層仍 route id；lu/qw 代理層級尚未補上——2026-07-30 起 TwoFactorAuth/Verify 400，**2026-08-28 實測證實 secret 正確**（站長與代理各自成功登入過，含使用者手動登入驗證），400 歸因為登入頻率／TOTP 碼過期競態，已由 D-026 的 >=35s 節流 + 跨窗口重送一次機制處理）；**現金版 lu/lg/qw 另有 test_money_flow_pages.py 金流頁入口檢測 9 條**（存提審核頁 `#/member/member-deposit` / `member-deposit-store` / `member-withdraw` + 金流報表頁 `#/report/member-deposit` / `member-deposit-payment-report` / `member-withdrawal-report` / `memberPointRecord` / `wallet-history` / `balance-adjustment-report`；POM `goto_money_flow_page()` 用 route hash 直接 goto（葉節點無 href）+ `table_headers()` dump thead，與 spec 全等比對；三站 route 與欄位逐字全等，改版要三站一起改；2026-08-10 probe 建立）；**現金版 lu/lg/qw 另有 test_general_deposit.py 一般存款（General deposit）2 條**（Main wallet 彈窗第三種模式 value=3＝最接近真實存款單的後台路徑；選 deposit 後後台非同步回填 Platform bank 下拉，POM `adjust_main_wallet(mode="deposit", platform_bank=...)` 會等回填完再送出；對稱可逆＝存款 N → 驗 +N → 額度調整-減少 N 還原 → finally diff 補償。**稽核留痕那條為 xfail(strict)**：實測存款會改餘額卻不在 9 個金流頁留任何紀錄＝稽核斷點，見產品 bug 清單 #13；POM `find_audit_record_route()` 逐頁搜 token）；**現金版 lu/lg/qw 另有 test_frontend_balance_sync.py 跨前後台餘額一致性各 1 條**（後台站長調整額度 → 前台會員 reload → 驗前台餘額同步 → 還原驗回原值；前台用 root conftest 的 `class_logged_in_page`（站點 conftest 已指向本站）、後台用 `dashboard_page`，兩者不同帳號故不互踢；目標會員即前台帳號本人，三站皆可在站長後台搜到；落實 dashboard-technical-notes 規則 9 一直沒實作的前台驗證層）；**登出測試一律放 `test_zz_dashboard_logout.py`**——登出終結 session-scoped page fixture，pytest 依檔名字母序收集，`zz` 前綴確保它排最後（2026-08-10 前 lu/lg 因登出併在 navigation/agent 檔，全目錄跑時 test_menu_entries 固定失敗）; state-mutating tests should be reversible (rollback / teardown compensation)
 tests/rc/                   — rc site tests (test_p0_smoke.py p0, feature/<name>/ p1: announcement_popup, i18n, navigation, wallet)
@@ -179,6 +182,7 @@ utils/wait_helpers.py        — 可判定等待 helper：wait_for_text_matches(
 utils/api_helpers.py         — API 測試共用邏輯（純函式）：api_base_url_for / api_headers_for / login_for_token；各站 tests/api/<id>/conftest.py 的 fixture 仍 per-site（session 快取跨站隔離），只 body 呼叫這些函式
 utils/home_reset.py          — go_home 共用邏輯：reset_home_with_dismissers（rc/re/rd 型）/ reset_home_with_home_popups（qw/lg/lu/rf 型）；各站 conftest go_home fixture body 呼叫
 utils/dashboard_helpers.py   — 後台 login fixture 共用 generator dashboard_login_session（建 context 複用 _new_configured_page + factory 登入 + 可選 screenshotter + totp sentinel）；各站 dashboard conftest login fixture 用 yield from（fixture 仍 per-site 避免 session 快取跨站污染）；**_throttle_2fa_login()：2FA 登入頻率節流（D-026）** — 帶 TOTP 的登入之間強制 >= TWOFA_LOGIN_MIN_INTERVAL_S(35s) 間隔（規則 2b「>30s」+ 裕度，>30s 亦保證跨 TOTP 窗口），gate 置於建 context 前、條件為「有傳且非空 totp」故不硬編站點清單（今日命中 lg/lu/qw 共 5 個登入，信用版零影響）；狀態 module-level `time.monotonic()`、刻意不持久化到磁碟，檢查點即更新時間戳使失敗 attempt 也計入；sidebar_menu_tree()：側欄選單樹 dump（入口檢測用；等 href 非同步掛載後一次 evaluate，回傳 [(parent route id, [子入口 href]), ...]）；sidebar_menu_tree_texts()：LU 型文字版（現金版葉節點無 href/id/class，子入口以顯示文字識別、頂層仍用 route id）
+utils/login_reuse.py         — 前台登入狀態重用（D-027）純 Python 核心（不 import playwright，可離線單測）：LOGIN_REUSE_SITES 白名單（目前為空，逐站加）、resolve_mode（LOGIN_REUSE on/off，其他值 UsageError）、classify_balance_response（getBalance 回應 -> valid/invalid/inconclusive）、SiteState/LoginStateStore（世代、expected/unexpected 重登分類、上限與熔斷）、RedactedState（state 不透明 holder，repr 遮蔽）、get_store（config.stash 單例，state 只存記憶體）、sidecar（`<junit stem>-login-reuse.json`，不含 state/token；無 junitxml 時 fallback `reports/login-reuse.json`）；已接線到 conftest（S4：`login_state_store` / `class_logged_in_page` / `logged_in_page` / `page` 世代標記 / sidecar / `LOGIN_REUSE`），白名單為空時所有站走舊路徑、行為不變（見 D-027 / docs/decisions.md）
 .github/scripts/aggregate_test_results.py  — 跨站 JUnit 聚合成績單（含 🔁 flaky 欄，讀 <site>-flaky.json sidecar；p0/full-regression 的 aggregate-summary job 共用）
 .github/scripts/audit_highlights.py        — 離線重掃截圖圈選稽核（讀 steps.json 重建 _highlight_audit.md/.json，--fail-threshold 供 CI 門檻；與 write_highlight_audit 共用 _render_audit）
 .github/scripts/check-docs-sync.sh         — docs sync check（hook + CI 共用）
@@ -193,12 +197,14 @@ dev-notes/                   — personal developer notes (gitignored except REA
 
 **Fixtures** (conftest.py):
 - `site_config` (session-scoped) — loads credentials for the selected site
-- `page` (function-scoped) — fresh browser context per test, window maximized
-- `logged_in_page` (function-scoped) — pre-authenticated page (RC smoke 使用；LT smoke 已改用 `page` 自行登入)
-- `class_logged_in_page` (class-scoped) — logs in once per class; share session across functional tests
+- `login_state_store` (session-scoped) — D-027 登入重用的 per-site state 容器（`config.stash` 單例）；**只能依賴 `request`**，不得依賴 `site_config`（D-004 明示例外，見 D-027）
+- `page` (function-scoped) — fresh browser context per test, window maximized；有 `site_config` 時掛 memberLogin 請求計數，且該站啟用登入重用時於 setup 把世代 +1（用 `logged_in_page` 的 test 不 bump）
+- `logged_in_page` (function-scoped) — pre-authenticated page (RC smoke 使用；LT smoke 已改用 `page` 自行登入)；保留 `page` 參數（截圖需要）。站點在白名單且 `LOGIN_REUSE` 非 off：以共用 state 的 cookies 注入 `page`（server getBalance 判有效才用）；否則舊路徑真實登入
+- `class_logged_in_page` (class-scoped) — logs in once per class; share session across functional tests。站點在白名單且 `LOGIN_REUSE` 非 off：以共用 storage_state 開 context，失效有上限自癒重登（expected/unexpected 留痕、熔斷）；否則舊路徑每 class 真實登入
 - `go_home` (function-scoped) — navigates back to home + clears popups before each functional test; use with `class_logged_in_page`
 - `auto_screenshot` (autouse) — attaches `ScreenshotHelper` to page（涵蓋 `page` / `class_logged_in_page` / `dashboard_page` / `master_dashboard_page` / `agent_dashboard_page`）; auto-categorizes tests into `smoke/` or `feature/` subfolder; generates `screenshots/<site_id>/<timestamp>/<category>/<test_name>/README.md` after each test
-- `auto_logout_after_test` (autouse) — logs out after each smoke test (`page` fixture only)
+
+> `auto_logout_after_test` 已於 D-027 S4 刪除：它在 HEAD 即為無效程式碼（teardown 取 `page` 失敗被 `except Exception` 吞掉，從未登出）；smoke test 結束只關 context，不登出。
 
 **Markers** (pytest.ini): `p0`, `p1`, `p2`, `login`, `home`, `member`, `wallet`, `i18n`, `language`, `copy`, `visual`, `visual_regression`, `locale_layout`, `docker_only`, `api`, `dashboard`, `game`, `flaky`, `no_toast_observer`, `lt`, `rc`, `re`, `rd`, `qw`, `lg`, `lu`, `rf`
 

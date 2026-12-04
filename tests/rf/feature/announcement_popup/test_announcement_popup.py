@@ -105,7 +105,7 @@ class TestLoginModalBehavior:
         對應鄰站 LG/LU/KS test_popup_mounts_on_home（公告 container 可見且內含 .close-wrap 關閉鍵）。
         差異：RF 為登入流程 base-modal（非進站公告），關閉控制項為 button.btn-gold。
         斷言策略：送出登入後 .base-modal__container 可見、且其內 button.btn-gold 可見（可關閉）。
-        收尾以 complete_login_modals() 清乾淨，讓 auto_logout_after_test 正常登出。
+        收尾以 complete_login_modals() 清乾淨彈窗（context 結束時關閉，無自動登出）。
         """
         LoginPage = get_login_page_class("rf")
         login = LoginPage(page, site_config.url)

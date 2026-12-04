@@ -43,6 +43,9 @@ NAV_ROUTES = {
 
 class HomePage:
 
+    # 登入 token 所在 cookie 名稱（D-027 登入狀態重用：server 端有效性檢查以此 cookie 值呼叫 API）
+    TOKEN_COOKIE = "DLT"
+
     def __init__(self, page: Page):
         self.page = page
 
@@ -55,6 +58,9 @@ class HomePage:
         self.navbar_login_pill = page.locator("p.name-shadow").first
         # 未登入時 navbar 右側「登入」CTA
         self.login_cta_btn = page.locator("button.nav-login-btn").first
+        # /login 頁登入表單帳號欄（同 LoginPage.username_input selector）；僅供 is_logged_in 當 negative 訊號，
+        # 讓結尾停在 /login 的負向登入 test 不必等滿 5s
+        self.login_form_input = page.locator("input.input-style[type='text']").first
 
         # 帳號下拉（含 修改資料 / 會員訊息 / 登出）；結構性定位，不綁文案
         self.user_dropdown = page.locator("div:has(> div.items-container)").first
@@ -75,11 +81,27 @@ class HomePage:
     # ── 登入態 ──────────────────────────────────────────────
 
     def is_logged_in(self) -> bool:
-        """以 DLT cookie 存在判斷登入狀態（登出後該 cookie 會被清除）。"""
-        for c in self.page.context.cookies():
-            if c.get("name") == "DLT" and c.get("value"):
-                return True
-        return False
+        """判斷目前是否已登入（avatar 可見 且 DLT cookie 存在 = True；登入 CTA 可見 = False）。
+        UI + cookie 雙條件：舊版只看 cookie，無法分辨 UI 已是未登入的情形。
+        注意：cookie 條件**擋不住被踢的 state**（被踢後 token cookie 仍在，直到 401 才清），
+        只擋「全新 context」之類沒有 cookie 的情形；被踢 state 要靠頁面穩定後 UI 已回到未登入態（顯示登入 CTA）才判得出。
+
+        頁面已穩定時的 UI 登入狀態判定；開頁後立即呼叫結果不穩定，不是登入完成的等待。
+        注意：被踢 state 頁面穩定約 6s 後，LT 前端有時仍保留登入態 UI 與 DLT cookie
+        （2026-12-03 A/B n=6 中 2 次），此時本方法回 True 與頁面一致；
+        有效性判定不得依賴此方法（以 server getBalance 為準）。
+        有界判定：在 5s 內等「avatar」、「login_cta_btn」或 /login 登入表單帳號欄其一出現，再依出現的一邊回傳。
+        兩邊皆未出現（遊戲分頁 / iframe / 載入卡住等無 navbar 的頁面）→ 回 False：
+        此時無法從該頁登出（logout 需 navbar），誤判 True 只會白跑一次必敗的登出。
+        """
+        try:
+            self.avatar.or_(self.login_cta_btn).or_(self.login_form_input).filter(visible=True).first.wait_for(state="visible", timeout=5000)
+        except PlaywrightTimeoutError:
+            return False
+        if not self.avatar.is_visible():
+            return False
+        return any(c.get("name") == self.TOKEN_COOKIE and c.get("value")
+                   for c in self.page.context.cookies())
 
     def verify_logged_in(self):
         """輕量驗證：navbar 頭像可見即代表已登入。無副作用。"""
