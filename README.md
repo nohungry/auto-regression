@@ -48,7 +48,7 @@ utils/api_helpers.py                 — API 測試共用邏輯（env 推導 / h
 utils/home_reset.py                  — go_home 共用邏輯（回首頁 + 清彈窗兩型：dialog-dismisser / HomePage.dismiss_any_popups）
 utils/dashboard_helpers.py           — 後台 login fixture 共用 generator（建 context + factory 登入 + 可選 screenshotter/2FA；各站 fixture 保持 per-site；含 _throttle_2fa_login() 2FA 登入間隔節流 >=35s，D-026）+ sidebar_menu_tree()/sidebar_menu_tree_texts()：側欄選單樹 dump（入口檢測用；信用版 route id/href 結構性識別、LU 型現金版子入口以顯示文字識別）
 utils/login_reuse.py                 — 前台登入狀態重用（D-027）純 Python 邏輯：白名單（目前為空）、LOGIN_REUSE 模式解析、getBalance 有效性分類、重登計數/上限/熔斷、state 以遮蔽 holder 保存、sidecar 輸出（不含 state/token）；已接線到 conftest（`login_state_store` / `class_logged_in_page` / `logged_in_page` / `page` 世代標記 / sidecar / `LOGIN_REUSE`），白名單為空時所有站走舊路徑、行為不變（見 D-027 / docs/decisions.md）
-.github/workflows/                   — GitHub Actions（p0 / full-regression / docs-sync-check）
+.github/workflows/                   — GitHub Actions（p0 / full-regression / guard-tests / docs-sync-check）
 .github/scripts/                     — CI 共用 script（check-docs-sync.sh + check-factory-import.sh factory import 守門 + aggregate_test_results.py 跨站聚合成績單 + audit_highlights.py 離線截圖圈選稽核 + preflight-browser.sh 瀏覽器管道逐層診斷）
 .claude/                             — Claude Code 配置（hooks / skills / agents，團隊共用）
 docs/                                — 團隊共用文件（追蹤於 git）
@@ -119,6 +119,7 @@ GitHub Actions 自動跑測試與 docs 同步檢查：
 |---|---|---|
 | `.github/workflows/p0.yml` | PR（draft 不跑）/ push to main / daily 09:00 台灣 / 手動 | 8 站 P0 smoke matrix（rc/lt/re/rd/qw/lg/lu/rf） |
 | `.github/workflows/full-regression.yml` | 週一 08:00 台灣 / 手動 | 8 站全套（P0 + feature；不由 PR/push 觸發） |
+| `.github/workflows/guard-tests.yml` | PR（含 draft）/ push to main / 手動 | 離線守門 `tests/_guard`（D-027 登入重用接線；無瀏覽器、無 secrets） |
 | `.github/workflows/docs-sync-check.yml` | PR | PR 靜態檢查集三 job：docs 同步 + factory import 守門（D-023）+ uv export 同步 |
 
 p0 / full-regression 跑完都會由 `aggregate-summary` job（`.github/scripts/aggregate_test_results.py`）把各站結果聚合成跨站成績單寫進 run Step Summary（含 **🔁 Flaky 欄**＝重跑後才通過的 test，來自 `conftest.py` 產出的 `junit/<site>-flaky.json` sidecar），並可選推 Slack（設 `SLACK_WEBHOOK` secret 才推；排程必推、PR/push 失敗才推）。

@@ -71,30 +71,48 @@ jobs:
           # CI 旗標由 GH Actions 自動帶 (CI=true)；conftest.py 走 _is_ci() 分支用 headless chromium
           # 一次帶 8 站全部 secrets：每 job 只用對應 site 的 env（其餘 unused）；
           # GH Actions 不支援 secret name 動態組合（${{ secrets[matrix.X] }} 在 secrets context 受限）。
+          # SITE_<ID>_API_URL / _API_DOMAIN：D-027 登入重用的 getBalance 有效性檢查用（S7 開任何站前必須先在 GitHub secrets 補齊）；
+          # 白名單為空 / LOGIN_REUSE=off 的舊路徑不使用 API，secret 未設（展開為空字串）不影響現行 CI。
           SITE_RC_URL: ${{ secrets.SITE_RC_URL }}
           SITE_RC_USERNAME: ${{ secrets.SITE_RC_USERNAME }}
           SITE_RC_PASSWORD: ${{ secrets.SITE_RC_PASSWORD }}
+          SITE_RC_API_URL: ${{ secrets.SITE_RC_API_URL }}
+          SITE_RC_API_DOMAIN: ${{ secrets.SITE_RC_API_DOMAIN }}
           SITE_LT_URL: ${{ secrets.SITE_LT_URL }}
           SITE_LT_USERNAME: ${{ secrets.SITE_LT_USERNAME }}
           SITE_LT_PASSWORD: ${{ secrets.SITE_LT_PASSWORD }}
+          SITE_LT_API_URL: ${{ secrets.SITE_LT_API_URL }}
+          SITE_LT_API_DOMAIN: ${{ secrets.SITE_LT_API_DOMAIN }}
           SITE_RE_URL: ${{ secrets.SITE_RE_URL }}
           SITE_RE_USERNAME: ${{ secrets.SITE_RE_USERNAME }}
           SITE_RE_PASSWORD: ${{ secrets.SITE_RE_PASSWORD }}
+          SITE_RE_API_URL: ${{ secrets.SITE_RE_API_URL }}
+          SITE_RE_API_DOMAIN: ${{ secrets.SITE_RE_API_DOMAIN }}
           SITE_RD_URL: ${{ secrets.SITE_RD_URL }}
           SITE_RD_USERNAME: ${{ secrets.SITE_RD_USERNAME }}
           SITE_RD_PASSWORD: ${{ secrets.SITE_RD_PASSWORD }}
+          SITE_RD_API_URL: ${{ secrets.SITE_RD_API_URL }}
+          SITE_RD_API_DOMAIN: ${{ secrets.SITE_RD_API_DOMAIN }}
           SITE_QW_URL: ${{ secrets.SITE_QW_URL }}
           SITE_QW_USERNAME: ${{ secrets.SITE_QW_USERNAME }}
           SITE_QW_PASSWORD: ${{ secrets.SITE_QW_PASSWORD }}
+          SITE_QW_API_URL: ${{ secrets.SITE_QW_API_URL }}
+          SITE_QW_API_DOMAIN: ${{ secrets.SITE_QW_API_DOMAIN }}
           SITE_LG_URL: ${{ secrets.SITE_LG_URL }}
           SITE_LG_USERNAME: ${{ secrets.SITE_LG_USERNAME }}
           SITE_LG_PASSWORD: ${{ secrets.SITE_LG_PASSWORD }}
+          SITE_LG_API_URL: ${{ secrets.SITE_LG_API_URL }}
+          SITE_LG_API_DOMAIN: ${{ secrets.SITE_LG_API_DOMAIN }}
           SITE_LU_URL: ${{ secrets.SITE_LU_URL }}
           SITE_LU_USERNAME: ${{ secrets.SITE_LU_USERNAME }}
           SITE_LU_PASSWORD: ${{ secrets.SITE_LU_PASSWORD }}
+          SITE_LU_API_URL: ${{ secrets.SITE_LU_API_URL }}
+          SITE_LU_API_DOMAIN: ${{ secrets.SITE_LU_API_DOMAIN }}
           SITE_RF_URL: ${{ secrets.SITE_RF_URL }}
           SITE_RF_USERNAME: ${{ secrets.SITE_RF_USERNAME }}
           SITE_RF_PASSWORD: ${{ secrets.SITE_RF_PASSWORD }}
+          SITE_RF_API_URL: ${{ secrets.SITE_RF_API_URL }}
+          SITE_RF_API_DOMAIN: ${{ secrets.SITE_RF_API_DOMAIN }}
         run: |
           pytest tests/${{ matrix.site }}/test_p0_smoke.py \
             -m p0 \
