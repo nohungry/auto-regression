@@ -116,7 +116,7 @@ Override：commit message 加 `[skip-factory-check]` 並附理由，或設 env v
 
 | 測試類型 | Fixture | Scope | 適用情境 |
 |---------|---------|-------|---------|
-| Smoke | `page` | function | 每次測試獨立 context，各自登入（結束只關 context，無自動登出）。驗證核心流程（登入/登出/首頁元素）。LT smoke 不使用 `logged_in_page`，各 test 內自行走完整登入流程（截圖步驟才完整）。 |
+| Smoke | `page` / `logged_in_page` | function | 每次測試獨立 context（結束只關 context，無自動登出）。登入主題、負向登入、未登入斷言用 `page`（自行登入／不登入）；需要登入態的非登入主題 test 用 `logged_in_page`。驗證核心流程（登入/登出/首頁元素）。 |
 | Functional | `class_logged_in_page` + `go_home` | class | 一個 class 只登入一次，測試間共用 session，`go_home` 每個測試前回首頁。適合功能驗證。 |
 
 各站點測試放在 `tests/<site_id>/` 下；smoke 測試統一命名 `test_p0_smoke.py`，功能型測試放 `tests/<site_id>/feature/<feature_name>/`。
@@ -199,7 +199,7 @@ dev-notes/                   — personal developer notes (gitignored except REA
 - `site_config` (session-scoped) — loads credentials for the selected site
 - `login_state_store` (session-scoped) — D-027 登入重用的 per-site state 容器（`config.stash` 單例）；**只能依賴 `request`**，不得依賴 `site_config`（D-004 明示例外，見 D-027）
 - `page` (function-scoped) — fresh browser context per test, window maximized；有 `site_config` 時掛 memberLogin 請求計數，且該站啟用登入重用時於 setup 把世代 +1（用 `logged_in_page` 的 test 不 bump）
-- `logged_in_page` (function-scoped) — pre-authenticated page (RC smoke 使用；LT smoke 已改用 `page` 自行登入)；保留 `page` 參數（截圖需要）。站點在白名單且 `LOGIN_REUSE` 非 off：以共用 state 的 cookies 注入 `page`（server getBalance 判有效才用）；否則舊路徑真實登入
+- `logged_in_page` (function-scoped) — pre-authenticated page (需登入態、非登入主題的 function 級 test 使用，smoke 與部分 feature；RF `test_logout` 暫時仍用它——RF 暫未列入首批白名單（D-027 決策⑦），切換時需改成 `page` 真實登入)；保留 `page` 參數（截圖需要）。站點在白名單且 `LOGIN_REUSE` 非 off：以共用 state 的 cookies 注入 `page`（server getBalance 判有效才用）；否則舊路徑真實登入
 - `class_logged_in_page` (class-scoped) — logs in once per class; share session across functional tests。站點在白名單且 `LOGIN_REUSE` 非 off：以共用 storage_state 開 context，失效有上限自癒重登（expected/unexpected 留痕、熔斷）；否則舊路徑每 class 真實登入
 - `go_home` (function-scoped) — navigates back to home + clears popups before each functional test; use with `class_logged_in_page`
 - `auto_screenshot` (autouse) — attaches `ScreenshotHelper` to page（涵蓋 `page` / `class_logged_in_page` / `dashboard_page` / `master_dashboard_page` / `agent_dashboard_page`）; auto-categorizes tests into `smoke/` or `feature/` subfolder; generates `screenshots/<site_id>/<timestamp>/<category>/<test_name>/README.md` after each test
