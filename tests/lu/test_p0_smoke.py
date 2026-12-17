@@ -8,7 +8,7 @@ LU P0 Smoke Test — Dlgbet
 - 不顯示 username → 已登入信號用 nav 餘額 span + 登錄 CTA 消失
 - 無 avatar dropdown：登出在左側 sidebar（hamburger button.nav-toggle-btn 展開）
 - 錯誤密碼顯示 modal（.dialog-container.mx-auto）而非 toast
-- 使用 `page` fixture（每個 test 獨立 context），autouse `auto_logout_after_test` 處理收尾
+- 使用 `page` fixture（每個 test 獨立 context），結束只關 context（無自動登出）
 """
 
 import pytest

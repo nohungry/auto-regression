@@ -8,7 +8,7 @@ LG P0 Smoke Test — 大撈家娛樂城
 - avatar alt="" → 已登入信號用 .nav-bg .balance-color（餘額），非 img[alt="avatar"]
 - avatar dropdown 由 click toggle（非 hover）；登出按鈕是 div
 - 錯誤提示 toast：div[class*="z-[99999]"]（會 fade out，用屬性選擇器命中）
-- 使用 `page` fixture（每個 test 獨立 context），autouse `auto_logout_after_test` 處理收尾
+- 使用 `page` fixture（每個 test 獨立 context），結束只關 context（無自動登出）
 """
 
 import pytest

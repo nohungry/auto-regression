@@ -1,0 +1,52 @@
+name: Guard Tests (offline)
+
+# 離線守門測試（tests/_guard：無瀏覽器、無網路、無 secrets）：
+# - D-027 登入狀態重用的接線 / 安全守門（AST + pytester 假 browser）與 utils/login_reuse.py 單測
+# - PR（含 draft）與 push to main 都跑：不碰測試帳號，沒有「佔用共用帳號」的顧慮，
+#   故刻意不套用 p0.yml 的 draft 不跑規則、也不加 site concurrency lock
+# - 不跑在 p0.yml / full-regression.yml 的 site matrix 內（兩者只跑 tests/<site>/，不含 tests/_guard），
+#   本 job 是 tests/_guard 在 CI 的唯一執行點
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: guard-${{ github.ref }}
+  cancel-in-progress: true
+
+# 強制 actions 用 Node.js 24
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  guard-tests:
+    name: Guard tests (tests/_guard)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+          cache: pip
+
+      # 只裝依賴，不裝 Playwright 瀏覽器（root conftest 需 import playwright 套件，但守門測試不啟動瀏覽器）
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      # -o addopts=""：不套用 pytest.ini 的 --html（本 job 不需報告）；pytester 由測試模組自行啟用
+      - name: Run guard tests
+        run: |
+          pytest tests/_guard -o addopts="" -q -p no:cacheprovider

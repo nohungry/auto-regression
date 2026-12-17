@@ -129,6 +129,8 @@ class TestHomePage:
 
     def test_logout(self, logged_in_page: Page):
         """TC-007：登入後可正常登出，a.btn-login（登入/註冊）應重新出現。"""
+        # RF 暫未列入 D-027 首批白名單（D-027 決策⑦）；切換進白名單時，此 test 需改成
+        # `page` + `site_config` 真實登入（登出主題不可走共用 state）。
         home = HomePage(logged_in_page)
         home.logout()
         expect(home.login_btn).to_be_visible(timeout=5000)

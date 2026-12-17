@@ -15,13 +15,12 @@ RC-GAME-001
 import re
 import pytest
 from playwright.sync_api import Page, expect, TimeoutError as PlaywrightTimeoutError
-from pages.factory import get_login_page_class, get_home_page_class
+from pages.factory import get_home_page_class
 from utils.dialog_helper import wait_loading_if_present
 from utils.game_launch_helper import get_game_frame
 from utils.screenshot_helper import get_screenshotter
 
 
-LoginPage = get_login_page_class("rc")
 HomePage = get_home_page_class("rc")
 
 
@@ -49,14 +48,13 @@ GAME_BTN = {
 class TestGameEntry:
     """RC-GAME-001：前台遊戲進入與下注流程"""
 
-    def test_enter_and_spin(self, page: Page, site_config):
-        """RC-GAME-001：登入 → 電子 → T9電子 → 關老爺 → 開始 → 確定 → 減注 → Spin"""
+    def test_enter_and_spin(self, logged_in_page: Page, site_config):
+        """RC-GAME-001：（已登入）電子 → T9電子 → 關老爺 → 開始 → 確定 → 減注 → Spin"""
+        page = logged_in_page  # logged_in_page 與 page 為同一物件，fixture 已完成登入
         sh = get_screenshotter(page)
 
         # ===== Phase 1: 前台導覽至遊戲 =====
 
-        login = LoginPage(page, site_config.url)
-        login.goto_and_login(site_config.username, site_config.password)
         home = HomePage(page)
         home.verify_login_success(site_config.username)
         home.dismiss_any_popups()

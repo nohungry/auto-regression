@@ -25,6 +25,7 @@ from playwright.sync_api import Page, expect
 from pages.factory import get_login_page_class, get_home_page_class
 from utils.locale_helper import set_locale
 from utils.screenshot_helper import get_screenshotter
+from utils.wait_helpers import wait_for_nonempty_text
 
 
 LoginPage = get_login_page_class("lt")
@@ -176,13 +177,12 @@ class TestHomePage:
         expect(page).to_have_url(re.compile(r"/login"), timeout=10000)
         expect(login.username_input).to_be_visible()
 
-    def test_balance_visible(self, page: Page, site_config):
+    def test_balance_visible(self, logged_in_page: Page, site_config):
         """TC-010：登入後 navbar 顯示帳號與信用額度。
 
         信用額度為動態值，只驗「非空」不寫死數值；截圖 label 帶當前值僅供人工 review。
         """
-        login = LoginPage(page, site_config.url)
-        login.goto_and_login(site_config.username, site_config.password)
+        page = logged_in_page
 
         home = HomePage(page)
         sh = get_screenshotter(page)
@@ -191,6 +191,7 @@ class TestHomePage:
         if sh: sh.capture(home.navbar_login_pill, f"verify_navbar帳號_{site_config.username}")
 
         expect(home.navbar_balance).to_be_visible(timeout=10000)
+        wait_for_nonempty_text(home.navbar_balance, timeout=10000)
         balance_text = (home.navbar_balance.text_content() or "").strip()
         if sh: sh.capture(home.navbar_balance, f"verify_navbar信用額度非空_{balance_text}")
         assert balance_text != "", "navbar 信用額度欄位不應為空"
@@ -199,7 +200,7 @@ class TestHomePage:
     def test_announcement_marquee(self, page: Page, site_config):
         """TC-011：[OBSOLETE] 首頁公告跑馬燈 — 已移除，公告改隸側欄"""
 
-    def test_hot_games_section(self, page: Page, site_config):
+    def test_hot_games_section(self, logged_in_page: Page, site_config):
         """TC-012：首頁顯示區塊標題與遊戲卡片。
 
         2026-09-13 換版：區塊標題改為 `.group > p.tip-single.whitespace-nowrap`
@@ -207,8 +208,7 @@ class TestHomePage:
         已不存在。標題文案隨語系變動，故以結構定位、不綁文字，只驗 ≥1 個可見；
         卡片仍為 `.grid > .relative.cursor-pointer`（張數隨後台設定變動，只驗 ≥1）。
         """
-        login = LoginPage(page, site_config.url)
-        login.goto_and_login(site_config.username, site_config.password)
+        page = logged_in_page
 
         sh = get_screenshotter(page)
         section_titles = page.locator(".group > p.tip-single.whitespace-nowrap")
@@ -223,15 +223,14 @@ class TestHomePage:
         if sh: sh.capture(card, f"verify_遊戲卡片_count{game_cards.count()}")
         expect(card).to_be_visible(timeout=10000)
 
-    def test_casino_halls_visible(self, page: Page, site_config):
+    def test_casino_halls_visible(self, logged_in_page: Page, site_config):
         """TC-013：首頁顯示真人廳館卡片。
 
         2026-09-23 複驗：廳館圖已改為 `/img/casino/<hall>.webp`（t9/ob/dg/rc/mt），
         舊 `img[src*="HomePageImgcasino_"]` 命中 0。改以**路徑前綴**定位而非廳名，
         廳別與廳數都會隨後台設定變動（本次複驗 rc 廳即重新上架），故只驗 ≥1 張可見。
         """
-        login = LoginPage(page, site_config.url)
-        login.goto_and_login(site_config.username, site_config.password)
+        page = logged_in_page
 
         sh = get_screenshotter(page)
         halls = page.locator("img[src^='/img/casino/']")
@@ -241,14 +240,13 @@ class TestHomePage:
         if sh: sh.full_page("verify_真人廳館_整體版面")
         expect(hall).to_be_visible(timeout=10000)
 
-    def test_member_center_opens(self, page: Page, site_config):
+    def test_member_center_opens(self, logged_in_page: Page, site_config):
         """TC-014：側欄「個人資訊」可開啟會員彈窗並顯示登入帳號。
 
         2026-09-13 換版：會員中心改為側欄 `.sidebar-item.user` 開的 `.dialog-mask` 彈窗
         （舊底部 tabbar + `.dialog-mask-full` panel 已移除），URL 維持 `/`。
         """
-        login = LoginPage(page, site_config.url)
-        login.goto_and_login(site_config.username, site_config.password)
+        page = logged_in_page
 
         home = HomePage(page)
         sh = get_screenshotter(page)

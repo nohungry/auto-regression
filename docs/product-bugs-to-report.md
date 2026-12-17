@@ -1,8 +1,8 @@
 # 待轉知產品/Luke 的站點 Bug 清單
 
 > 本清單彙整**自動化測試攔截到、且已實機 probe 確認**的產品/後端缺陷。
-> 每項皆有測試守門，兩種處置：①`xfail(strict)` / `skip` —— 產品修正後自動 XPASS / 可 un-skip；②**刻意不 gate、讓它 fail** —— 用於主流程斷裂（登入、遊戲入口）這類「不該被綠燈蓋掉」的缺陷（#8 / #9 / #11 / #12），修好即自動轉綠。兩者皆形成回歸守門。
-> 維護方式：產品修好一項就移除該列並 un-gate 對應測試。最後更新：2026-09-23（**#1 結案移除**：第三次換版移除整個底部 footer，破圖實例消失，守門測試解除 xfail 轉 enforce；**#2 訴求重新表述**：症狀改變但訴求未滿足，維持 xfail；**#14 新增**：LT 首頁遊戲清單/banner 無資料）。
+> 每項皆有測試守門，兩種處置：①`xfail(strict)` / `skip` —— 產品修正後自動 XPASS / 可 un-skip；②**刻意不 gate、讓它 fail** —— 用於主流程斷裂（登入、遊戲入口）這類「不該被綠燈蓋掉」的缺陷（#8 / #9 / #11 / #12），修好即自動轉綠。兩者皆形成回歸守門。例外：#15 目前無守門（probe 發現；後端修復後補「logout 後同 token getBalance 應 401」測試）。
+> 維護方式：產品修好一項就移除該列並 un-gate 對應測試。最後更新：2026-12-02（**#15 新增**：前台 memberLogout 不撤銷 server token，六站）；前次 2026-09-23（**#1 結案移除**：第三次換版移除整個底部 footer，破圖實例消失，守門測試解除 xfail 轉 enforce；**#2 訴求重新表述**：症狀改變但訴求未滿足，維持 xfail；**#14 新增**：LT 首頁遊戲清單/banner 無資料）。
 
 ## 一、確認的產品/前端 Bug（建議轉知產品修正）
 
@@ -26,6 +26,7 @@
 |---|----|------|------|---------|--------|
 | 12 | **LG** | **遊戲轉點失敗：`POST /api/Game/launchGameBySeamless` 回 400 `ThirdPartyError`**，訊息「轉點失敗，請洽客服人員」。slots 分類**連續多款皆重現**，遊戲入口等同全斷 | probe 2026-08-09（`CI=true` headless）：payload `{"gamePlatformId":125,"gameId":186381,"gameName":"愛麗絲的奇境","isMobile":false,"haveLobby":true,"multiples":1,"category":0}` → `{"errorCode":"ThirdPartyError","errorMessage":"轉點失敗，請洽客服人員","status":"Error","data":null}`（server: Kestrel）。**回應約需 30～60s 才返回**（故前端逾時感受明顯）。對照組 **LU 同一支 test 全綠**（provider 為 royalgaming777）→ 非共用 launch helper 問題，為 LG 綁定的 `gamePlatformId=125` 該 provider 串接異常。同日 main 基準比對重現、失敗訊息一字不差 → 非測試側改動造成 | `tests/lg/feature/game/test_game_launch.py::TestGameLaunch::test_launch_game_loads_provider`（**刻意不 skip/xfail，以 fail 作 regression 訊號**，同 RD #9；`utils/game_launch_helper.py:123` 註明不掩蓋）。註：`P0 Smoke (lg)` 不含 feature/game，故 CI P0 仍綠 | 中（遊戲入口全斷，與 RD #9 同型；`ThirdPartyError` 指向上游 provider，我方可先確認串接設定/額度） |
 | 7 | **LT** | **`bet_record` API 回 500 InternalError**：同 token 打 `getBalance` 正常 200，唯獨此端點 500。疑後端額外 side-channel 檢查（IP 白名單 / TLS 指紋 / session cookie 綁定） | 帶完整瀏覽器 headers 仍重現 | `tests/api/lt/test_bet_record.py::test_get_bet_record`（xfail） | 中（API 自動化被擋） |
+| 15 | **RC / LT / RE / RD / QW / LU** | **前台 `memberLogout` 不撤銷 server 端 token**：前端登出呼叫 `GET /api/Member/memberLogout` 回 200 Success，但登出前取得的 token 仍可呼叫需登入 API（`getBalance` 仍 200 / Success）。登出後 token 未失效（CWE-613），token 外洩或共用裝置時仍可被利用 | 發現 2026-12-01（D-027 登入狀態重用動工前實測 Q3）。重現步驟（純 API、六站皆重現）：①以測試帳號呼叫 `POST /api/Member/memberLogin` 取得 token；②帶 `authorization: <token>`（無 Bearer 前綴，其餘 headers 同 `utils/api_helpers.api_headers_for`）呼叫 `GET /api/Member/memberLogout`，回 200 Success；③再帶**同一 token**（同 `authorization: <token>`）呼叫 `/api/MemberWallet/getBalance`，預期 401 / `PermissionDenied`，實際 200 Success。瀏覽器層：還原登出前的 cookie state 後 reload 仍為登入態（RC/LT/RE/RD/LU 已驗；QW 因站慢未完成瀏覽器層，以純 API 佐證）。**對照組**：重新登入會撤銷舊 token（被踢後 `getBalance` 回 401 / `errorCode=PermissionDenied`，2026-12-02 六站皆實測，n=1）→ 即「登出不撤銷、重登會撤銷」。此結果同時證實 `tests/api/rc/test_auth.py::test_logout_returns_success` docstring 既有「logout 後 token 是否 server-side 失效未驗證」的疑慮。LG／RF 未測（D-027 範圍外）；server 端 token 壽命未知，外洩後可利用時間不明。已依 D-009 通知另一位開發者 | 無專測（目前僅 `test_logout_returns_success` 驗 logout endpoint 回 Success）；修復後可補「logout 後同 token getBalance 應 401」case | 高（安全面、六站重現：登出不等於 token 失效） |
 
 ## 三、非產品 Bug — 測試端待穩定（我方處理，非轉知產品）
 

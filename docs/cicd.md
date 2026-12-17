@@ -1,11 +1,12 @@
 # CI/CD 操作指南
 
-GitHub Actions 自動跑這個 repo 的測試。當前 3 個 workflow：
+GitHub Actions 自動跑這個 repo 的測試。當前 4 個 workflow：
 
 | Workflow | 觸發 | 跑什麼 | 預估時長 |
 |---|---|---|---|
 | `p0.yml` | PR（**draft 不跑**，轉 ready 才跑）/ push to main / daily cron / 手動 | 8 站 P0 smoke matrix（rc/lt/re/rd/qw/lg/lu/rf） | ~3 分（8 job 並行） |
 | `full-regression.yml` | weekly cron（週一） / 手動 | 8 站全套（P0 + feature） | ~17 分（8 job 並行） |
+| `guard-tests.yml` | PR（含 draft）/ push to main / 手動 | 離線守門 `pytest tests/_guard -o addopts="" -q -p no:cacheprovider`（D-027 登入重用接線 / 安全守門，無瀏覽器、無 secrets） | < 1 分 |
 | `docs-sync-check.yml` | PR | PR 靜態檢查集（三 job）：code 變動是否同步 docs + `tests/` factory import 守門 + `requirements.txt` 與 `uv.lock` export 同步 | < 30 秒 |
 
 ## Cron 時段（台灣時區）
@@ -33,6 +34,8 @@ GitHub Actions 自動跑這個 repo 的測試。當前 3 個 workflow：
 | RF | `SITE_RF_URL` / `SITE_RF_USERNAME` / `SITE_RF_PASSWORD` |
 
 > **已退役站點**：KS 於 2026-07 永久下架。2026-08-05 已完成清理——移出兩個 workflow 的 matrix 與 env、刪除 POM / 測試 / registry / marker，`SITE_KS_URL` / `SITE_KS_USERNAME` / `SITE_KS_PASSWORD` 三個 GitHub secret 亦已刪除。歷史程式碼見 git 歷史。
+
+**待補 secret（D-027 登入狀態重用，S7 開任何站前必須先設）**：每站 `SITE_<ID>_API_URL` / `SITE_<ID>_API_DOMAIN`（8 站共 16 個；有效性檢查 `getBalance` 要用，`.env.example` 有說明）。`p0.yml` / `full-regression.yml` 已把這兩個 key 帶進各站 job 的 env（沿用 `SITE_*_URL` 寫法），但 secret 本身**尚未建立**——未設時 `${{ secrets.X }}` 展開為**空字串**（不是未設變數），而 conftest / `utils/api_helpers.py` 一律把空字串視為缺少，故不影響現行舊路徑（白名單為空、不使用 API）。若在 secret 補齊前就把某站加進 `LOGIN_REUSE_SITES`，該站測試會在 setup 以「缺少 API 設定」明確 fail（只列 key 名）。設定方式同下方 `gh secret set` 迴圈，把 `URL USERNAME PASSWORD` 換成 `API_URL API_DOMAIN`。
 
 **可選 secret**：`SLACK_WEBHOOK` — Slack Incoming Webhook URL。設了之後自動推通知到該頻道（含 run 連結 + 跨站聚合摘要）：
 - **排程跑（不論成敗都推，當定時報）**：P0 daily（每日 09:00）→ **每日報**；full-regression weekly（每週一 08:00）→ **每週報**。
@@ -227,6 +230,16 @@ git commit -m "test(x): ... [skip-factory-check] <理由>"
 # 或
 SKIP_FACTORY_CHECK=1 git commit -m "..."
 ```
+
+## Guard tests（`guard-tests.yml`，離線守門）
+
+`tests/_guard/` 是不開瀏覽器、不連網、不需 secrets 的離線測試（D-027 登入重用：`utils/login_reuse.py` 單測、root conftest 接線的 AST 守門與 pytester 假 browser 測試）。
+
+- **為什麼獨立 workflow**：`docs-sync-check.yml` 只在 `pull_request` 觸發且第一個 job 依賴 `pull_request.base.sha`，硬塞 push 觸發要把三個既有 job 全部加條件；`p0.yml` 有 draft 不跑 / 帳號 concurrency / cron，與本守門「便宜、永遠跑」的性質相反。故獨立成 `guard-tests.yml`。
+- **指令**：`pytest tests/_guard -o addopts="" -q -p no:cacheprovider`（`-o addopts=""` 略過 `pytest.ini` 的 `--html`；pytester 由測試模組自行啟用，不需 `-p pytester`）。只裝依賴、不 `playwright install`（root conftest 需 import playwright 套件，但守門測試不啟動瀏覽器）。
+- **不會重複跑**：`p0.yml`（`tests/<site>/test_p0_smoke.py`）與 `full-regression.yml`（`tests/<site>/`）只跑站點目錄，不含 `tests/_guard`；本機預設 `pytest`（`testpaths=tests`）會包含它（離線，約 1 秒）。
+- **draft PR 也跑**：不碰測試帳號，沒有佔用共用帳號的顧慮。
+- **pytester 載入方式**：內層 session 以 `-p tests._guard._reuse_plugin` 曝光 root conftest 的真實 fixture / hook（同一函式物件），`browser` 換成假物件、各站 `site_config` 由 pytester 子目錄 conftest 覆寫；不在 pytester 目錄放頂層 `conftest.py`（模組名 `conftest` 會與 root 衝突）。細節見 `tests/_guard/_reuse_harness.py` 檔頭。
 
 ## uv requirements export sync（依賴雙軌守門）
 

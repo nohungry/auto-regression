@@ -114,9 +114,13 @@ class TestHomePage:
             if sh: sh.capture(el, f"verify_導覽列_{nav_item}")
             expect(el).to_be_visible()
 
-    def test_logout(self, logged_in_page: Page):
+    def test_logout(self, page: Page, site_config):
         """RE-TC-007：登入後可正常登出，右上角應出現「登入」按鈕"""
-        home = HomePage(logged_in_page)
+        login = LoginPage(page, site_config.url)
+        login.goto_and_login(site_config.username, site_config.password)
+        home = HomePage(page)
+        home.dismiss_any_popups()
+        home.verify_logged_in()
         home.logout()
         expect(home.login_btn).to_be_visible(timeout=5000)
 
