@@ -36,7 +36,9 @@ class TestLogin:
 
     @pytest.mark.no_toast_observer
     def test_login_wrong_password(self, page: Page, site_config):
-        """TC-002：正確帳號 + 錯誤密碼應失敗，並出現「密碼錯誤」警告彈窗
+        """TC-002：正確帳號 + 錯誤密碼應失敗，並出現「帳號或密碼錯誤」警告彈窗
+
+        2026-12 起站點兩種錯誤合併為同一文案，無法再區分帳號不存在／密碼錯誤。
 
         no_toast_observer：停用 conftest.py 全域 MutationObserver（它會秒關所有
         toast-confirm-btn）。停用後 toast 保持可見，斷言確定性成立，不需 retry。
@@ -47,16 +49,18 @@ class TestLogin:
         login.login(site_config.username, "wrong_password_123", expect_success=False)
 
         toast_btn = page.locator("button.toast-confirm-btn")
-        error_msg = page.locator("p", has_text="密碼錯誤")
+        error_msg = page.locator("p", has_text="帳號或密碼錯誤")
         sh = get_screenshotter(page)
         if sh: sh.capture(toast_btn, "verify_確定按鈕")
-        if sh: sh.capture(error_msg, "verify_密碼錯誤訊息")
+        if sh: sh.capture(error_msg, "verify_帳號或密碼錯誤訊息")
         expect(toast_btn).to_be_visible(timeout=5000)
         expect(error_msg).to_be_visible()
 
     @pytest.mark.no_toast_observer
     def test_login_wrong_username(self, page: Page, site_config):
-        """TC-003：不存在帳號應失敗，並出現「帳號不存在」警告彈窗
+        """TC-003：不存在帳號應失敗，並出現「帳號或密碼錯誤」警告彈窗
+
+        2026-12 起站點兩種錯誤合併為同一文案，無法再區分帳號不存在／密碼錯誤。
 
         no_toast_observer：同 test_login_wrong_password — 停用 observer 讓 toast 保持可見。
         """
@@ -66,10 +70,10 @@ class TestLogin:
         login.login("nonexistent_user_xyz", site_config.password, expect_success=False)
 
         toast_btn = page.locator("button.toast-confirm-btn")
-        error_msg = page.locator("p", has_text="帳號不存在")
+        error_msg = page.locator("p", has_text="帳號或密碼錯誤")
         sh = get_screenshotter(page)
         if sh: sh.capture(toast_btn, "verify_確定按鈕")
-        if sh: sh.capture(error_msg, "verify_帳號不存在訊息")
+        if sh: sh.capture(error_msg, "verify_帳號或密碼錯誤訊息")
         expect(toast_btn).to_be_visible(timeout=5000)
         expect(error_msg).to_be_visible()
 

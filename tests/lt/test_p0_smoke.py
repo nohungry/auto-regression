@@ -11,7 +11,7 @@ probe 重寫（probe 筆記：dev-notes/lt-redesign-v3-probe-2026-09-13.md）。
 - 已登入 navbar：帳號 `p.name-shadow`、信用額度 `.coin-wrap-bg span`、頭像 `img[alt="avatar"]`
 - 登出：頭像下拉 → 登出（HomePage.logout()）
 - 個人中心＝側欄 `.sidebar-item.user` 開的 `.dialog-mask` 彈窗（含帳號欄位）
-- 錯誤提示彈窗 `button.toast-confirm-btn`（密碼錯誤 / 帳號不存在）；空欄位則前端擋下無彈窗
+- 錯誤提示彈窗 `button.toast-confirm-btn`（帳號或密碼錯誤，兩種錯誤同一文案）；空欄位則前端擋下無彈窗
 - 首頁有 RC 型進站公告 `.popup-announcement-mask`（POM 內已清）
 
 執行方式：
@@ -51,7 +51,9 @@ class TestLogin:
 
     @pytest.mark.no_toast_observer
     def test_login_wrong_password(self, page: Page, site_config):
-        """TC-002：正確帳號 + 錯誤密碼應失敗，並出現「密碼錯誤」提示彈窗
+        """TC-002：正確帳號 + 錯誤密碼應失敗，並出現「帳號或密碼錯誤」提示彈窗
+
+        2026-12 起站點兩種錯誤合併為同一文案，無法再區分帳號不存在／密碼錯誤。
 
         no_toast_observer：停用根 conftest 的全域 MutationObserver（它會秒關所有
         toast-confirm-btn），否則斷言不到彈窗（與 RC 同作法）。
@@ -61,16 +63,18 @@ class TestLogin:
         login.login(site_config.username, "wrong_password_123", expect_success=False)
 
         sh = get_screenshotter(page)
-        error_msg = page.locator("p", has_text="密碼錯誤")
+        error_msg = page.locator("p", has_text="帳號或密碼錯誤")
         if sh: sh.capture(login.error_confirm_btn, "verify_錯誤提示彈窗_確定按鈕")
-        if sh: sh.capture(error_msg, "verify_密碼錯誤訊息")
+        if sh: sh.capture(error_msg, "verify_帳號或密碼錯誤訊息")
         expect(login.error_confirm_btn).to_be_visible(timeout=10000)
         expect(error_msg).to_be_visible()
         expect(login.username_input).to_be_visible(timeout=5000)
 
     @pytest.mark.no_toast_observer
     def test_login_wrong_username(self, page: Page, site_config):
-        """TC-003：不存在帳號應失敗，並出現「帳號不存在」提示彈窗
+        """TC-003：不存在帳號應失敗，並出現「帳號或密碼錯誤」提示彈窗
+
+        2026-12 起站點兩種錯誤合併為同一文案，無法再區分帳號不存在／密碼錯誤。
 
         no_toast_observer：同 test_login_wrong_password。
         """
@@ -79,9 +83,9 @@ class TestLogin:
         login.login("nonexistent_user_xyz", site_config.password, expect_success=False)
 
         sh = get_screenshotter(page)
-        error_msg = page.locator("p", has_text="帳號不存在")
+        error_msg = page.locator("p", has_text="帳號或密碼錯誤")
         if sh: sh.capture(login.error_confirm_btn, "verify_錯誤提示彈窗_確定按鈕")
-        if sh: sh.capture(error_msg, "verify_帳號不存在訊息")
+        if sh: sh.capture(error_msg, "verify_帳號或密碼錯誤訊息")
         expect(login.error_confirm_btn).to_be_visible(timeout=10000)
         expect(error_msg).to_be_visible()
         expect(login.username_input).to_be_visible(timeout=5000)

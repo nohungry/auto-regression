@@ -18,7 +18,7 @@ vs 2026-05-18 desktop responsive 版的差異（舊假設全部失效）：
 - 一般 click 即可觸發（舊版 Vue handler 需 dispatch_event 的問題不再出現）
 - 首頁有 RC 型進站公告 `.popup-announcement-mask`，不清會全屏攔截點擊
 
-不變：錯誤提示彈窗仍是 `button.toast-confirm-btn`（密碼錯誤 / 帳號不存在），
+不變：錯誤提示彈窗仍是 `button.toast-confirm-btn`（帳號或密碼錯誤，兩種錯誤同一文案），
 登入完成標記仍是 DLT cookie。
 """
 
@@ -52,7 +52,7 @@ class LoginPage:
         self.ua_confirm_btn = page.locator(".dialog-container button.black-btn").first
         self.ua_cancel_btn = page.locator(".dialog-container button.dialog-cancel-btn").first
 
-        # 錯誤提示彈窗確定鈕（密碼錯誤 / 帳號不存在）
+        # 錯誤提示彈窗確定鈕（帳號或密碼錯誤，兩種錯誤同一文案）
         self.error_confirm_btn = page.locator("button.toast-confirm-btn").first
 
     # ── 導覽 ────────────────────────────────────────────────
