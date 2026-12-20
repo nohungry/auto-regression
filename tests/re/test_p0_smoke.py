@@ -35,11 +35,13 @@ class TestLogin:
         home.verify_login_success(site_config.username)
 
     def test_login_wrong_password(self, page: Page, site_config):
-        """RE-TC-002：正確帳號 + 錯誤密碼應失敗，並出現「密碼錯誤」警告彈窗
+        """RE-TC-002：正確帳號 + 錯誤密碼應失敗，並出現「帳號或密碼錯誤」警告彈窗
+
+        2026-12 起站點兩種錯誤合併為同一文案，無法再區分帳號不存在／密碼錯誤。
 
         RE 警告彈窗結構（與 RC toast 不同）：
         - 標題：「警告」
-        - 訊息：「密碼錯誤」
+        - 訊息：「帳號或密碼錯誤，請重新輸入」
         - 按鈕：純文字「確定」（class 非 toast-confirm-btn）
         """
         login = LoginPage(page, site_config.url)
@@ -48,29 +50,29 @@ class TestLogin:
         login.login(site_config.username, "wrong_password_123")
 
         warning_title = page.locator("text=警告").first
-        error_msg = page.locator("text=密碼錯誤").first
+        error_msg = page.locator("text=帳號或密碼錯誤").first
         confirm_btn = page.locator("button:not(.toast-confirm-btn)", has_text="確定").first
         sh = get_screenshotter(page)
         if sh: sh.capture(warning_title, "verify_警告標題")
-        if sh: sh.capture(error_msg, "verify_密碼錯誤訊息")
+        if sh: sh.capture(error_msg, "verify_帳號或密碼錯誤訊息")
         if sh: sh.capture(confirm_btn, "verify_確定按鈕")
         expect(warning_title).to_be_visible(timeout=5000)
         expect(error_msg).to_be_visible()
         expect(confirm_btn).to_be_visible()
 
     def test_login_wrong_username(self, page: Page, site_config):
-        """RE-TC-003：不存在帳號應失敗，並出現「帳號不存在」警告彈窗"""
+        """RE-TC-003：不存在帳號應失敗，並出現「帳號或密碼錯誤」警告彈窗（2026-12 起站點兩種錯誤合併為同一文案，無法再區分帳號不存在／密碼錯誤）"""
         login = LoginPage(page, site_config.url)
         login.goto()
         login.open_login_form()
         login.login("nonexistent_user_xyz", site_config.password)
 
         warning_title = page.locator("text=警告").first
-        error_msg = page.locator("text=帳號不存在").first
+        error_msg = page.locator("text=帳號或密碼錯誤").first
         confirm_btn = page.locator("button:not(.toast-confirm-btn)", has_text="確定").first
         sh = get_screenshotter(page)
         if sh: sh.capture(warning_title, "verify_警告標題")
-        if sh: sh.capture(error_msg, "verify_帳號不存在訊息")
+        if sh: sh.capture(error_msg, "verify_帳號或密碼錯誤訊息")
         if sh: sh.capture(confirm_btn, "verify_確定按鈕")
         expect(warning_title).to_be_visible(timeout=5000)
         expect(error_msg).to_be_visible()
