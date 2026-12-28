@@ -58,8 +58,8 @@ jobs:
       - name: Run ${{ matrix.site }} full regression
         env:
           # CI 旗標由 GH Actions 自動帶；conftest.py 走 _is_ci() 分支用 headless chromium
-          # SITE_<ID>_API_URL / _API_DOMAIN：D-027 登入重用的 getBalance 有效性檢查用（S7 開任何站前必須先在 GitHub secrets 補齊）；
-          # 白名單為空 / LOGIN_REUSE=off 的舊路徑不使用 API，secret 未設（展開為空字串）不影響現行 CI。
+          # SITE_<ID>_API_URL / _API_DOMAIN：D-027 登入重用的 getBalance 有效性檢查用；
+          # 白名單內站點的重用路徑需要這兩個 secret，缺少會在第一次登入前 fail；不在白名單或 LOGIN_REUSE=off 的站點不需要。
           SITE_RC_URL: ${{ secrets.SITE_RC_URL }}
           SITE_RC_USERNAME: ${{ secrets.SITE_RC_USERNAME }}
           SITE_RC_PASSWORD: ${{ secrets.SITE_RC_PASSWORD }}

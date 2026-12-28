@@ -57,7 +57,7 @@ def test_pytest_configure_stores_mode(monkeypatch, val, exp):
 def test_reuse_on_follows_whitelist_and_mode(monkeypatch):
     on = SimpleNamespace(stash={conftest._LOGIN_REUSE_MODE_KEY: "on"})
     off = SimpleNamespace(stash={conftest._LOGIN_REUSE_MODE_KEY: "off"})
-    assert conftest._reuse_on(on, "zz") is False          # 預設白名單為空
+    assert conftest._reuse_on(on, "zz") is False          # zz 不在預設白名單
     monkeypatch.setattr(lr, "LOGIN_REUSE_SITES", frozenset({"zz"}))
     assert conftest._reuse_on(on, "zz") is True
     assert conftest._reuse_on(on, "other") is False

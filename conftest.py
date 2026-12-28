@@ -2,7 +2,7 @@
 pytest 全域設定
 - 讀取 --site 參數
 - 提供 site_config / page / logged_in_page / class_logged_in_page fixture
-- 前台登入狀態重用（D-027，LOGIN_REUSE 開關 + utils/login_reuse.py 白名單；白名單為空＝全走舊路徑）
+- 前台登入狀態重用（D-027，LOGIN_REUSE 開關 + utils/login_reuse.py 白名單；不在白名單（或 LOGIN_REUSE=off）的站點＝走舊路徑）
 
 執行環境自動偵測：
 - Windows：Playwright 直接啟動 Chrome（無需手動開瀏覽器）
@@ -541,7 +541,7 @@ def pytest_terminal_summary(terminalreporter, config):
 
 # -----------------------------------------------
 # 前台登入狀態重用（D-027）
-# 白名單（login_reuse.LOGIN_REUSE_SITES）為空，或 LOGIN_REUSE=off → 全部走舊路徑（body 與重用前一致）。
+# 站點不在白名單（login_reuse.LOGIN_REUSE_SITES），或 LOGIN_REUSE=off → 該站走舊路徑（body 與重用前一致）。
 # 刻意一律呼叫 login_reuse.reuse_enabled()（不 from-import 白名單），讓測試可 monkeypatch。
 # 安全保證範圍（精確）：state 在本專案 frame 中只以遮蔽後 repr 出現（login_reuse.RedactedState，
 # 只在 new_context / add_cookies / getBalance headers 三個葉節點引數位置解開）；第三方 frame 以
@@ -748,7 +748,7 @@ def page(browser, request):
 
     D-027：有 `site_config` 的 test 才會掛 memberLogin 計數（觀測用）；該站開啟登入重用時，
     不走共用 state 的 test（fixturenames 不含 logged_in_page）於 setup 把該站世代 +1
-    （潛在的非共用登入）。白名單為空 / LOGIN_REUSE=off 時不 bump，其餘行為與重用前一致。
+    （潛在的非共用登入）。站點不在白名單 / LOGIN_REUSE=off 時不 bump，其餘行為與重用前一致。
     """
     install_observer = request.node.get_closest_marker("no_toast_observer") is None
     ss = None

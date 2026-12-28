@@ -20,7 +20,7 @@ GitHub Actions 自動跑這個 repo 的測試。當前 4 個 workflow：
 
 ## Secrets 清單
 
-`https://github.com/<owner>/<repo>/settings/secrets/actions` 設定，CI 實際使用 24 個（8 站 × 3）：
+`https://github.com/<owner>/<repo>/settings/secrets/actions` 設定，CI 基本使用 24 個（8 站 × 3）＋ D-027 登入重用 16 個（8 站 × 2，見下）：
 
 | Site | Secrets |
 |---|---|
@@ -35,7 +35,7 @@ GitHub Actions 自動跑這個 repo 的測試。當前 4 個 workflow：
 
 > **已退役站點**：KS 於 2026-07 永久下架。2026-08-05 已完成清理——移出兩個 workflow 的 matrix 與 env、刪除 POM / 測試 / registry / marker，`SITE_KS_URL` / `SITE_KS_USERNAME` / `SITE_KS_PASSWORD` 三個 GitHub secret 亦已刪除。歷史程式碼見 git 歷史。
 
-**待補 secret（D-027 登入狀態重用，S7 開任何站前必須先設）**：每站 `SITE_<ID>_API_URL` / `SITE_<ID>_API_DOMAIN`（8 站共 16 個；有效性檢查 `getBalance` 要用，`.env.example` 有說明）。`p0.yml` / `full-regression.yml` 已把這兩個 key 帶進各站 job 的 env（沿用 `SITE_*_URL` 寫法），但 secret 本身**尚未建立**——未設時 `${{ secrets.X }}` 展開為**空字串**（不是未設變數），而 conftest / `utils/api_helpers.py` 一律把空字串視為缺少，故不影響現行舊路徑（白名單為空、不使用 API）。若在 secret 補齊前就把某站加進 `LOGIN_REUSE_SITES`，該站測試會在 setup 以「缺少 API 設定」明確 fail（只列 key 名）。設定方式同下方 `gh secret set` 迴圈，把 `URL USERNAME PASSWORD` 換成 `API_URL API_DOMAIN`。
+**D-027 登入狀態重用 secret（已建立）**：每站 `SITE_<ID>_API_URL` / `SITE_<ID>_API_DOMAIN`（8 站共 16 個，2026-12-18 已全數建立；有效性檢查 `getBalance` 要用，`.env.example` 有說明）。`p0.yml` / `full-regression.yml` 已把這兩個 key 帶進各站 job 的 env（沿用 `SITE_*_URL` 寫法）。未設時 `${{ secrets.X }}` 展開為**空字串**（不是未設變數），conftest / `utils/api_helpers.py` 一律把空字串視為缺少：白名單（`LOGIN_REUSE_SITES`）內站點缺少時，測試會在 setup 以「缺少 API 設定」明確 fail（只列 key 名）；不在白名單或 `LOGIN_REUSE=off` 的站點不使用 API、不需要。新增站點時設定方式同下方 `gh secret set` 迴圈，把 `URL USERNAME PASSWORD` 換成 `API_URL API_DOMAIN`。
 
 **可選 secret**：`SLACK_WEBHOOK` — Slack Incoming Webhook URL。設了之後自動推通知到該頻道（含 run 連結 + 跨站聚合摘要）：
 - **排程跑（不論成敗都推，當定時報）**：P0 daily（每日 09:00）→ **每日報**；full-regression weekly（每週一 08:00）→ **每週報**。

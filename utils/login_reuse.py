@@ -13,9 +13,11 @@ from dataclasses import dataclass, field
 
 import pytest
 
-# 目標白名單：rc / lt / re / rd / qw / lu（逐站加入，每站一 commit；LG/RF 不納入）。
-# 目前為空 -> 所有站點走舊路徑，行為不變（見 D-027 / docs/decisions.md）。
-LOGIN_REUSE_SITES: frozenset = frozenset()
+# 目標白名單：rc / lt / re / rd / qw / lu（逐站加入，每站一 commit）。
+# 逐站切換：不在此白名單、或 LOGIN_REUSE=off 的站點一律走舊路徑，行為不變；
+# 站點加入後即走重用路徑（見 D-027 / docs/decisions.md）。
+# lg / rf 依 D-027 決策⑦ 暫維持舊路徑，各自修好 P0 後再切換。
+LOGIN_REUSE_SITES: frozenset = frozenset({"lt"})
 
 # 上限（spec §3.4）
 MAX_UNEXPECTED_HEALS_PER_SITE = 2   # 第 3 次非預期失效即 fail + 熔斷
