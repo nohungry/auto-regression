@@ -17,7 +17,7 @@ import pytest
 # 逐站切換：不在此白名單、或 LOGIN_REUSE=off 的站點一律走舊路徑，行為不變；
 # 站點加入後即走重用路徑（見 D-027 / docs/decisions.md）。
 # lg / rf 依 D-027 決策⑦ 暫維持舊路徑，各自修好 P0 後再切換。
-LOGIN_REUSE_SITES: frozenset = frozenset({"lt"})
+LOGIN_REUSE_SITES: frozenset = frozenset({"lt", "rc"})
 
 # 上限（spec §3.4）
 MAX_UNEXPECTED_HEALS_PER_SITE = 2   # 第 3 次非預期失效即 fail + 熔斷
