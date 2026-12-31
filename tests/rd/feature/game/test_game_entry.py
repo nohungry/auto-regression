@@ -22,13 +22,12 @@ launchLoading 頁載入後 body 為空、無 iframe、無 canvas — 遊戲後�
 import re
 import pytest
 from playwright.sync_api import Page, expect
-from pages.factory import get_login_page_class, get_home_page_class
+from pages.factory import get_home_page_class
 from utils.dialog_helper import wait_loading_if_present, dismiss_dialog_mask_if_present
 from utils.game_launch_helper import get_game_frame
 from utils.screenshot_helper import get_screenshotter
 
 
-LoginPage = get_login_page_class("rd")
 HomePage = get_home_page_class("rd")
 
 CATEGORY_NAV = "電子"
@@ -40,13 +39,12 @@ CATEGORY_NAV = "電子"
 class TestGameEntry:
     """RD-GAME-001：前台遊戲進入流程"""
 
-    def test_enter_game(self, page: Page, site_config):
-        """RD-GAME-001：登入 → 電子 → 點第一個 game card 的 play → 新 tab 載入 → 驗 iframe + canvas"""
+    def test_enter_game(self, logged_in_page: Page, site_config):
+        """RD-GAME-001：（已登入）電子 → 點第一個 game card 的 play → 新 tab 載入 → 驗 iframe + canvas"""
+        page = logged_in_page  # logged_in_page 與 page 為同一物件，fixture 已完成登入
         sh = get_screenshotter(page)
 
-        # ===== Phase 1: 登入 =====
-        login = LoginPage(page, site_config.url)
-        login.goto_and_login(site_config.username, site_config.password)
+        # ===== Phase 1: 確認登入態並清彈窗 =====
         home = HomePage(page)
         home.verify_login_success(site_config.username)
         home.dismiss_any_popups()

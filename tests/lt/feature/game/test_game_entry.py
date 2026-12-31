@@ -15,11 +15,10 @@ LT-GAME-001
 
 import pytest
 from playwright.sync_api import Page, expect
-from pages.factory import get_login_page_class, get_home_page_class
+from pages.factory import get_home_page_class
 from utils.screenshot_helper import get_screenshotter
 
 
-LoginPage = get_login_page_class("lt")
 HomePage = get_home_page_class("lt")
 
 GAME_CARD = ".grid > .relative.cursor-pointer"
@@ -32,12 +31,11 @@ BACK_TO_LOBBY = "回到大廳"  # 遊戲 wrapper 內返回鈕（tw locale；LT i
 class TestGameEntry:
     """LT-GAME-001：前台遊戲啟動與返回大廳（平台職責）"""
 
-    def test_game_launch_and_return(self, page: Page, site_config):
-        """登入 → 點首頁遊戲卡 → 遊戲原地啟動（回到大廳出現）→ 回到大廳 → 返回首頁"""
+    def test_game_launch_and_return(self, logged_in_page: Page, site_config):
+        """（已登入）點首頁遊戲卡 → 遊戲原地啟動（回到大廳出現）→ 回到大廳 → 返回首頁"""
+        page = logged_in_page  # logged_in_page 與 page 為同一物件，fixture 已完成登入
         sh = get_screenshotter(page)
 
-        login = LoginPage(page, site_config.url)
-        login.goto_and_login(site_config.username, site_config.password)
         home = HomePage(page)
         home.verify_login_success(site_config.username)
 

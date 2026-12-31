@@ -20,6 +20,9 @@ from utils.screenshot_helper import get_screenshotter
 
 class HomePage:
 
+    # 登入 token 所在 cookie 名稱（D-027 登入狀態重用：server 端有效性檢查以此 cookie 值呼叫 API）
+    TOKEN_COOKIE = "Dlu"
+
     # 電子(slots)分類：href pathname（LU nav 為 href-based）
     SLOTS_CATEGORY = "/Categories/slots"
     # 遊戲卡 launch 目標：LU 每張遊戲卡為 div.card-item（直接點卡片啟動，無 hover overlay）
@@ -76,11 +79,20 @@ class HomePage:
     # ------------------------------------------------------------------
 
     def is_logged_in(self) -> bool:
-        """判斷目前是否已登入（餘額 span 可見）"""
+        """判斷目前是否已登入（nav 餘額 span 可見 = True；登錄 CTA 可見 = False）。
+
+        頁面已穩定時的 UI 登入狀態判定；開頁後立即呼叫結果不穩定，不是登入完成的等待。
+        注意：被踢的 state 在頁面穩定約 6s 後仍曾回 True（n=1，2026-12-03），
+        有效性判定不得依賴此方法（以 server getBalance 為準）。
+        有界判定：在 5s 內等「balance」或「login_cta」其一出現，再依出現的一邊回傳。
+        兩邊皆未出現（遊戲分頁 / iframe / 載入卡住等無 navbar 的頁面）→ 回 False：
+        此時無法從該頁登出（logout 需 navbar），誤判 True 只會白跑一次必敗的登出。
+        """
         try:
-            return self.balance.is_visible(timeout=3000)
-        except Exception:
+            self.balance.or_(self.login_cta).filter(visible=True).first.wait_for(state="visible", timeout=5000)
+        except PlaywrightTimeoutError:
             return False
+        return self.balance.is_visible()
 
     def verify_logged_in(self):
         """輕量驗證：nav 餘額 span 可見即代表已登入。"""

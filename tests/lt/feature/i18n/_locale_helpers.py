@@ -5,6 +5,7 @@ LT 多語系測試共用 helpers（desktop responsive 版，2026-05-18 rewrite�
 - LOCALES / LOCALE_IDS：語系清單
 - collect_overflow_issues / assert_no_overflow：環境無關的 DOM 超框偵測（test_locale_layout 用）
 - login_with_locale：5 語系登入流程
+- apply_locale：已登入 page 切語系並回首頁（logged_in_page 搭配用）
 - open_member_menu：開啟個人中心 overlay panel（命名沿用以保 import 相容；
   2026-05-18 換版後 /member-center 已不存在，個人中心改為 SPA inline panel）
 - open_member_screen：開 panel 後點對應 sidebar item 或 footer tab
@@ -119,6 +120,14 @@ def login_with_locale(page: Page, site_config, locale: str) -> None:
     login = LoginPage(page, site_config.url)
     login.goto_login(locale=locale)
     login.login(site_config.username, site_config.password)
+
+
+def apply_locale(page: Page, site_config, locale: str) -> None:
+    """已登入的 page 切語系並回首頁重新渲染。
+
+    走 LoginPage.goto：set_locale → goto 首頁 domcontentloaded → best-effort networkidle
+    （最多 12s，逾時不報錯）→ 清 server error 與進站公告。"""
+    LoginPage(page, site_config.url).goto(locale=locale)
 
 
 def open_member_menu(page: Page) -> None:

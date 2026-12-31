@@ -23,7 +23,7 @@ LoginPage = get_login_page_class("lt")
 from tests.lt.feature.i18n._locale_helpers import (
     LOCALES,
     LOCALE_IDS,
-    login_with_locale,
+    apply_locale,
     open_member_menu,
     open_member_screen,
 )
@@ -54,8 +54,9 @@ class TestLocaleReference:
         _save(page, f"locale-{locale}-login-page.png")
 
     @pytest.mark.parametrize("locale,locale_label", LOCALES, ids=LOCALE_IDS)
-    def test_member_menu_reference(self, page: Page, site_config, locale, locale_label):
-        login_with_locale(page, site_config, locale)
+    def test_member_menu_reference(self, logged_in_page: Page, site_config, locale, locale_label):
+        page = logged_in_page
+        apply_locale(page, site_config, locale)
         sh = get_screenshotter(page)
         # 登入後先存一張「登入完成」狀態；若 open_member_menu 失敗仍有 pre-navigation 證據
         if sh: sh.full_page(f"verify_{locale}_登入完成_pre_navigation")
@@ -65,8 +66,9 @@ class TestLocaleReference:
         _save(page, f"locale-{locale}-member-panel.png")
 
     @pytest.mark.parametrize("locale,locale_label", LOCALES, ids=LOCALE_IDS)
-    def test_betting_record_reference(self, page: Page, site_config, locale, locale_label):
-        login_with_locale(page, site_config, locale)
+    def test_betting_record_reference(self, logged_in_page: Page, site_config, locale, locale_label):
+        page = logged_in_page
+        apply_locale(page, site_config, locale)
         sh = get_screenshotter(page)
         if sh: sh.full_page(f"verify_{locale}_登入完成_pre_navigation")
         open_member_screen(page, locale, "bettingRecord")

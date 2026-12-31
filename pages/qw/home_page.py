@@ -29,6 +29,9 @@ from utils.screenshot_helper import get_screenshotter
 
 class HomePage:
 
+    # 登入 token 所在 cookie 名稱（D-027 登入狀態重用：server 端有效性檢查以此 cookie 值呼叫 API）
+    TOKEN_COOKIE = "LaiBet"
+
     def __init__(self, page: Page):
         self.page = page
 
@@ -54,11 +57,19 @@ class HomePage:
     # ------------------------------------------------------------------
 
     def is_logged_in(self) -> bool:
-        """判斷目前是否已登入（avatar 可見）"""
+        """判斷目前是否已登入（avatar 可見 = True；登入入口鈕可見 = False）。
+
+        頁面已穩定時的 UI 登入狀態判定；開頁後立即呼叫結果不穩定，不是登入完成的等待。
+        有界判定：在 5s 內等「avatar」或「login_entry_btn」其一出現，再依出現的一邊回傳。
+        兩邊皆未出現（遊戲分頁 / iframe / 載入卡住等無 navbar 的頁面）→ 回 False：
+        此時無法從該頁登出（logout 需 navbar），誤判 True 只會白跑一次必敗的登出。
+        """
+        avatar, login = self.avatar.first, self.login_entry_btn
         try:
-            return self.avatar.is_visible(timeout=3000)
-        except Exception:
+            avatar.or_(login).filter(visible=True).first.wait_for(state="visible", timeout=5000)
+        except PlaywrightTimeoutError:
             return False
+        return avatar.is_visible()
 
     def verify_logged_in(self):
         """輕量驗證：avatar 可見即代表已登入。無副作用。
